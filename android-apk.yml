@@ -1,0 +1,43 @@
+name: Build APK Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-ndk
+
+      - name: Pasang target Rust Android
+        run: rustup target add aarch64-linux-android
+
+      - name: Pasang SDK, NDK, CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          chmod +x pomme-android/gradlew
+          just android-build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pomme-android-apk
+          path: pomme-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
